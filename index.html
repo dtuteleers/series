@@ -12,6 +12,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f5f2,#121115);--panel:light-dark(#ffffff,#1c1a21);--line:light-dark(#e2e0da,#2d2a33);--ink:light-dark(#141317,#f3f2f5);--mute:light-dark(#615e69,#a29dac);--acc:light-dark(#3f7d00,#c8f53a);--accbg:#c8f53a;--accink:#16200a}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,textarea{font:inherit;color:inherit}
@@ -52,19 +53,20 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .btn:disabled{opacity:.55}
 .hint{color:var(--mute);font-size:13px;margin:0 0 14px}
 .list{border-top:1px solid var(--line);margin:8px 0 20px}
-.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:68px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:68px}
 .chk{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0}
 .chk span{width:26px;height:26px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;font-size:14px;font-weight:800;color:transparent;transition:background .15s}
 .chk:hover span{border-color:var(--acc)}
 .chk.on span{background:var(--accbg);border-color:var(--accbg);color:var(--accink)}
-.open{border:0;background:none;text-align:left;padding:10px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%}
+.open{border:0;background:none;text-align:left;padding:10px 4px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px 14px;align-items:center;width:100%}
 .ti{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 .ti small{font-weight:500;color:var(--mute);font-size:14px;margin-left:6px}
 .sub{grid-column:1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute)}
 .plat{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
 .plat.none{background:none;color:var(--mute);border:1px dashed var(--line);font-weight:500}
-.rate{grid-row:1/span 2;grid-column:2;display:flex;align-items:center;gap:6px;white-space:nowrap;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.rate{display:flex;min-height:44px;padding:0 6px;color:var(--ink);text-decoration:none;border-radius:8px;align-items:center;gap:6px;white-space:nowrap;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
 .rate b{background:#f5c518;color:#000;font:800 11px Archivo,sans-serif;padding:3px 5px;border-radius:4px}
+.rate:hover{background:var(--bg)}
 .rate.na{color:var(--mute);font-weight:500;font-size:14px}
 .who{display:inline-flex;gap:3px}
 .who i{width:8px;height:8px;border-radius:50%}
@@ -188,12 +190,13 @@ function render(){
   $('#list').innerHTML=r.length?r.map(row).join(''):q?`<div class="empty"><b>Sin resultados</b>No hay ${kn} que coincidan con "${esc(st.q)}".</div>`:vis?`<div class="empty"><b>Todavía no hay ${kn} vistas</b>Marca el círculo de un título pendiente y aparecerá aquí.</div>`:`<div class="empty"><b>No hay ${kn} pendientes</b>Escribe un título arriba para empezar la colección.</div>`;
 }
 function row(m){
-  const plats=(m.plat||[]).length?m.plat.map(p=>`<span class="plat" style="background:${pColor(p)}">${esc(p)}</span>`).join(''):busy.has(m.id)?'':`<span class="plat none">¿Dónde?</span>`;
   const who=st.tab==='visto'?'':PEOPLE.filter(p=>p.id!==st.tab&&(m.who||[]).includes(p.id)).map(p=>`<i style="background:${p.c}" title="También en ${p.n}"></i>`).join('');
-  const r=fmtR(m.rating);
+  const r=fmtR(m.rating),b=busy.has(m.id);
+  const sub=b?'<span class="busy">Buscando datos…</span>':who?`<span class="who">${who}</span>`:'';
+  const rate=r?`<a class="rate" href="${esc(imdbUrl(m))}" target="_blank" rel="noopener" aria-label="Ver ${esc(m.t)} en IMDb (nota ${r})"><b>IMDb</b>${r}</a>`:`<span class="rate na">${b?'':'–'}</span>`;
   return `<div class="item"><button class="chk${m.seen?' on':''}" data-chk="${esc(m.id)}" aria-label="${m.seen?'Volver a pendientes':'Marcar como visto'}: ${esc(m.t)}"><span>✓</span></button>
-  <button class="open" data-open="${esc(m.id)}"><span class="ti">${esc(m.t)}${m.y?`<small>${esc(m.y)}</small>`:''}</span><span class="rate${r?'':' na'}">${r?`<b>IMDb</b>${r}`:busy.has(m.id)?'':'–'}</span><span class="sub">${busy.has(m.id)?'<span class="busy">Buscando datos…</span>':plats}${who?`<span class="who">${who}</span>`:''}</span></button>
-  <span class="arrow" aria-hidden="true">›</span></div>`;
+  <button class="open" data-open="${esc(m.id)}"><span class="ti">${esc(m.t)}${m.y?`<small>${esc(m.y)}</small>`:''}</span>${sub?`<span class="sub">${sub}</span>`:''}</button>
+  ${rate}<span class="arrow" aria-hidden="true">›</span></div>`;
 }
 
 // storage (this device only)
