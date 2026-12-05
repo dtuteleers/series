@@ -192,7 +192,7 @@ function render(){
   $('#addT').placeholder=st.kind==='serie'?'Añadir serie…':'Añadir película…';
   const q=st.q.trim().toLowerCase();
   const r=items.filter(m=>m.kind===st.kind&&inTab(m,st.tab)&&(!q||m.t.toLowerCase().includes(q)))
-    .sort((a,b)=>vis?(b.seenAt||0)-(a.seenAt||0):(b.added||0)-(a.added||0));
+    .sort((a,b)=>((b.rating||0)-(a.rating||0))||((b.votes||0)-(a.votes||0))||a.t.localeCompare(b.t,'es'));
   const kn=st.kind==='serie'?'series':'películas';
   $('#list').innerHTML=r.length?r.map(row).join(''):q?`<div class="empty"><b>Sin resultados</b>No hay ${kn} que coincidan con "${esc(st.q)}".</div>`:vis?`<div class="empty"><b>Todavía no hay ${kn} vistas</b>Marca el círculo de un título pendiente y aparecerá aquí.</div>`:`<div class="empty"><b>No hay ${kn} pendientes</b>Escribe un título arriba para empezar la colección.</div>`;
 }
