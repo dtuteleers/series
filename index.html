@@ -34,6 +34,10 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .seg{display:flex;border:1px solid var(--line);border-radius:999px;background:var(--panel);padding:3px;flex:none}
 .seg button{border:0;background:none;height:38px;padding:0 16px;border-radius:999px;font-weight:600;font-size:15px;color:var(--mute)}
 .seg button.on{background:var(--ink);color:var(--bg)}
+.seenb{flex:none;height:44px;padding:0 14px;border-radius:999px;border:1px dashed var(--mute);background:none;color:var(--mute);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:7px}
+.seenb span{font-size:12px;font-variant-numeric:tabular-nums;background:var(--line);color:var(--ink);border-radius:999px;padding:1px 7px}
+.seenb.on{border:1px solid var(--accbg);background:var(--accbg);color:var(--accink)}
+.seenb.on span{background:rgba(0,0,0,.12);color:var(--accink)}
 .find{flex:1 1 180px}
 .find input{width:100%;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-size:16px}
 .add{display:flex;gap:8px;margin:14px 0 6px;position:relative}
@@ -128,7 +132,7 @@ span.chip{cursor:default}
   <div class="top"><h1>Series y Películas</h1><span class="status" id="status"></span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="row2">
-    <div class="seg" id="kind"><button data-k="serie" class="on">Series</button><button data-k="peli">Películas</button></div>
+    <div class="seg" id="kind"><button data-k="serie" class="on">Series</button><button data-k="peli">Películas</button></div><button class="seenb" id="seenBtn" aria-pressed="false">✓ Visto</button>
     <label class="find"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar en la lista"></label>
   </div>
   <form class="add" id="addForm" autocomplete="off"><input id="addT" placeholder="Añadir serie…" aria-label="Título para añadir" role="combobox" aria-controls="sug" aria-autocomplete="list" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn" id="addBtn">Añadir</button><div class="sug" id="sug" role="listbox" hidden></div></form>
@@ -146,7 +150,7 @@ span.chip{cursor:default}
 {
 const OMDB_KEY='eaf2eaa7';
 const TMDB_KEY='64bf685ee0453b8655bc2ba679bbabee';
-const PEOPLE=[{id:'daniel',n:'Daniel',c:'#2f6fe0'},{id:'cata',n:'Cata',c:'#d6336c'},{id:'ninos',n:'Niños',c:'#f08c00'}];
+const PEOPLE=[{id:'daniel',n:'Daniel',c:'#2f6fe0'},{id:'cata',n:'Cata',c:'#d6336c'},{id:'ninos',n:'Niños',c:'#f08c00'},{id:'docus',n:'Docus',c:'#0ca678'}];
 const PLATS=[['Netflix','#c8102e'],['Prime Video','#0f79af'],['Disney+','#1a3a8f'],['HBO Max','#5b2bd6'],['Apple TV+','#3a3a3c'],['Paramount+','#0064ff'],['Universal+','#1d4e9e'],['Mubi','#0d0d0d'],['Crunchyroll','#f47521'],['YouTube','#cc0000'],['Cine','#6b5b3e'],['Otra','#6b6b78']];
 const pColor=n=>(PLATS.find(p=>p[0]===n)||PLATS[PLATS.length-1])[1];
 const $=s=>document.querySelector(s);
@@ -154,7 +158,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('pend.'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('pend.'+k,JSON.stringify(v));return true}catch(e){return false}}};
 
 let items=ls.get('items',[]);
-const st={tab:ls.get('tab','daniel'),kind:ls.get('kind','serie'),q:''};
+const st={tab:ls.get('tab','daniel'),kind:ls.get('kind','serie'),q:'',seen:ls.get('seenView',false)};
+if(st.tab==='visto'){st.tab='daniel';st.seen=true}
 const busy=new Set(),photos={};
 let cur=null,editMode=false,platOpen=false;
 
@@ -175,12 +180,14 @@ function cover(m){
   return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="300" fill="${b}"/><circle cx="100" cy="${100+r()*40}" r="${50+r()*20}" fill="${a}"/>${[0,1,2].map(i=>`<path d="M0 ${215+i*25} Q100 ${190+i*25-r()*30} 200 ${210+i*25} V300 H0Z" fill="${b}" opacity="${.5+i*.25}"/>`).join('')}<g font-family="Archivo,sans-serif" font-weight="800" fill="#fff" text-anchor="middle">${ln.map((l,i)=>`<text x="100" y="${270-(ln.length-1-i)*(fs+3)}" font-size="${fs}">${esc(l)}</text>`).join('')}</g></svg>`;
 }
 
-const inTab=(m,t)=>t==='visto'?!!m.seen:!m.seen&&(m.who||[]).includes(t);
+const inTab=(m,t,seen=st.seen)=>(seen?!!m.seen:!m.seen)&&(m.who||[]).includes(t);
 function render(){
   const cnt=t=>items.filter(m=>m.kind===st.kind&&inTab(m,t)).length;
-  $('#tabs').innerHTML=[...PEOPLE,{id:'visto',n:'Visto',c:'#5f9e00'}].map(p=>`<button class="tab${st.tab===p.id?' on':''}" role="tab" aria-selected="${st.tab===p.id}" data-tab="${p.id}"><b><i style="background:${p.c}"></i>${p.n}</b><span>${cnt(p.id)} ${st.kind==='serie'?(cnt(p.id)===1?'serie':'series'):(cnt(p.id)===1?'película':'películas')}</span></button>`).join('');
+  $('#tabs').innerHTML=PEOPLE.map(p=>`<button class="tab${st.tab===p.id?' on':''}" role="tab" aria-selected="${st.tab===p.id}" data-tab="${p.id}"><b><i style="background:${p.c}"></i>${p.n}</b><span>${cnt(p.id)} ${st.kind==='serie'?(cnt(p.id)===1?'serie':'series'):(cnt(p.id)===1?'película':'películas')}</span></button>`).join('');
   document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===st.kind));
-  const vis=st.tab==='visto';
+  const vis=st.seen;
+  const ns=items.filter(m=>m.kind===st.kind&&inTab(m,st.tab,true)).length;
+  const sb=$('#seenBtn');sb.classList.toggle('on',vis);sb.setAttribute('aria-pressed',vis);sb.innerHTML=`✓ Visto<span>${ns}</span>`;
   $('#addForm').hidden=vis;$('#hint').hidden=vis;
   $('#addT').placeholder=st.kind==='serie'?'Añadir serie…':'Añadir película…';
   const q=st.q.trim().toLowerCase();
@@ -195,7 +202,7 @@ function thumbImg(m){
   return cover(m);
 }
 function row(m){
-  const who=st.tab==='visto'?'':PEOPLE.filter(p=>p.id!==st.tab&&(m.who||[]).includes(p.id)).map(p=>`<i style="background:${p.c}" title="También en ${p.n}"></i>`).join('');
+  const who=PEOPLE.filter(p=>p.id!==st.tab&&(m.who||[]).includes(p.id)).map(p=>`<i style="background:${p.c}" title="También en ${p.n}"></i>`).join('');
   const r=fmtR(m.rating),b=busy.has(m.id);
   const sub=b?'<span class="busy">Buscando datos…</span>':who?`<span class="who">${who}</span>`:'';
   const rate=r?`<a class="rate" href="${esc(imdbUrl(m))}" target="_blank" rel="noopener" aria-label="Ver ${esc(m.t)} en IMDb (nota ${r})"><b>IMDb</b>${r}</a>`:`<span class="rate na">${b?'':'–'}</span>`;
@@ -398,9 +405,10 @@ async function setPhoto(file){
 
 document.addEventListener('click',e=>{
   if(e.target===$('#dlg')){closeDetail();return}
-  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook],[data-platedit]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook],[data-platedit],#seenBtn');if(!t)return;
   const d=t.dataset;
   if(d.tab){st.tab=d.tab;ls.set('tab',st.tab);render();return}
+  if(t.id==='seenBtn'){st.seen=!st.seen;ls.set('seenView',st.seen);render();return}
   if(d.k){st.kind=d.k;ls.set('kind',st.kind);render();return}
   if(d.open){openDetail(d.open);return}
   if(d.close!==undefined){closeDetail();return}
