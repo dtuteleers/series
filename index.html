@@ -135,7 +135,7 @@ span.chip{cursor:default}
   <p class="hint" id="hint" style="display:none"></p>
 </header>
 <main class="wrap"><div class="list" id="list"></div>
-  <div class="tools"><button id="exp">Descargar respaldo</button><label>Cargar respaldo<input type="file" accept="application/json,.json" id="impFile"></label><button id="refreshAll">Actualizar todos los datos</button></div>
+  <div class="tools"><button id="exp">Descargar respaldo</button><label>Cargar respaldo<input type="file" accept="application/json,.json" id="impFile"></label><button id="refreshAll">Actualizar todos los datos</button><button id="ghBtn">Respaldo en GitHub: desactivado</button></div>
   <p class="note" style="text-align:center;margin:-28px 0 40px">Notas de IMDb vía OMDb. Resúmenes, portadas y plataformas vía TMDB y JustWatch. Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.</p>
 </main>
 
@@ -205,7 +205,7 @@ function row(m){
 }
 
 // storage (this device only)
-function save(){if(!ls.set('items',items))toast('No queda espacio en este dispositivo')}
+function save(){if(!ls.set('items',items))toast('No queda espacio en este dispositivo');ls.set('savedAt',Date.now());cloud.schedule()}
 function put(m){
   const i=items.findIndex(x=>x.id===m.id);if(i>=0)items[i]=m;else items.push(m);
   save();render();if(cur&&cur.id===m.id){cur=m;detail()}return true;
@@ -446,7 +446,7 @@ $('#exp').addEventListener('click',()=>{
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
-  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined};
+  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined};
 }
 function merge(list){
   const keys=m=>[m.imdb,m.kind+':'+m.t.toLowerCase()+':'+(m.y||'')].filter(Boolean);
@@ -460,8 +460,96 @@ $('#impFile').addEventListener('change',async e=>{
   try{const d=JSON.parse(await f.text());const added=merge(Array.isArray(d)?d:d.items||[]);toast(`${added.length} títulos cargados`)}catch(err){toast('Ese archivo no es un respaldo válido')}
 });
 
-// titles loaded from JustWatch (import.json): added automatically, once per device
+// ---- automatic backup in a private GitHub Gist ----
+const GIST_FILE='series-respaldo.json',GIST_DESC='Series - respaldo automático';
+const cloud={
+  t:null,busy:false,again:false,
+  token(){return ls.get('ghToken','')},
+  async api(path,opt={}){
+    const r=await fetch('https://api.github.com'+path,{...opt,headers:{'Authorization':'Bearer '+this.token(),'Accept':'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+    if(r.status===401)throw Object.assign(new Error('auth'),{auth:true});
+    if(!r.ok)throw new Error('gh '+r.status);
+    return r.json();
+  },
+  async findGist(){
+    let id=ls.get('ghGist','');if(id)return id;
+    for(let page=1;page<=5;page++){
+      const list=await this.api('/gists?per_page=100&page='+page);
+      const g=list.find(x=>x.files&&x.files[GIST_FILE]);if(g){ls.set('ghGist',g.id);return g.id}
+      if(list.length<100)break;
+    }
+    return '';
+  },
+  payload(){return JSON.stringify({app:'series',v:1,savedAt:ls.get('savedAt',Date.now()),importDone:ls.get('importDone',''),items})},
+  schedule(){if(!this.token())return;clearTimeout(this.t);this.t=setTimeout(()=>this.push(),2500)},
+  async push(){
+    if(!this.token())return;
+    if(this.busy){this.again=true;return}
+    this.busy=true;
+    try{
+      let id=await this.findGist();
+      const files={[GIST_FILE]:{content:this.payload()}};
+      if(id){try{await this.api('/gists/'+id,{method:'PATCH',body:JSON.stringify({files})})}catch(e){if(e.auth)throw e;ls.set('ghGist','');id=''}}
+      if(!id){const g=await this.api('/gists',{method:'POST',body:JSON.stringify({description:GIST_DESC,public:false,files})});ls.set('ghGist',g.id)}
+      ls.set('ghLast',Date.now());
+    }catch(e){ls.set('ghErr',e.auth?'auth':'net')}
+    finally{this.busy=false;drawGh();if(this.again){this.again=false;this.schedule()}}
+  },
+  // returns true if the local list was replaced by the backup
+  async pull(force){
+    if(!this.token())return false;
+    const id=await this.findGist();if(!id)return false;
+    const g=await this.api('/gists/'+id);const f=g.files?.[GIST_FILE];if(!f)return false;
+    let txt=f.content;if(f.truncated&&f.raw_url){txt=await (await fetch(f.raw_url)).text()}
+    const d=JSON.parse(txt);if(!Array.isArray(d.items))return false;
+    const localAt=ls.get('savedAt',0);
+    if(!force&&items.length&&localAt>=(d.savedAt||0))return false;
+    items=d.items.map(norm).filter(Boolean);ls.set('items',items);ls.set('savedAt',d.savedAt||Date.now());
+    if(d.importDone)ls.set('importDone',d.importDone);
+    render();return true;
+  }
+};
+function drawGh(){
+  const b=$('#ghBtn');if(!b)return;
+  if(!cloud.token()){b.textContent='Respaldo en GitHub: desactivado';return}
+  const err=ls.get('ghErr','');const last=ls.get('ghLast',0);
+  if(err==='auth'){b.textContent='Respaldo en GitHub: la clave no funciona';return}
+  if(!last){b.textContent='Respaldo en GitHub: activando…';return}
+  const min=Math.round((Date.now()-last)/60000);
+  b.textContent='Respaldo en GitHub: al día'+(min<1?'':min<60?' (hace '+min+' min)':'');
+}
+$('#ghBtn').addEventListener('click',()=>{
+  cur=null;
+  const on=!!cloud.token();
+  $('#box').innerHTML=`<button class="close" data-close aria-label="Cerrar">×</button>
+  <div style="padding:28px 24px 24px"><h2 style="font-size:28px;margin:0 0 10px">Respaldo en GitHub</h2>
+  <p style="margin:0 0 12px;color:var(--mute)">La lista se copia sola en un archivo privado de tu cuenta de GitHub cada vez que cambias algo. Si se borra o cambias de teléfono, al pegar la clave aquí se recupera todo.</p>
+  ${on?'':`<ol style="margin:0 0 14px;padding-left:20px"><li>Abre <a href="https://github.com/settings/tokens/new?scopes=gist&description=Series" target="_blank" rel="noopener" style="color:var(--acc)">esta página de GitHub</a> (con tu sesión iniciada).</li><li>En "Expiration" elige "No expiration". Deja marcado solo "gist".</li><li>Toca "Generate token" al final, copia la clave (empieza con ghp_) y pégala abajo.</li></ol>`}
+  <form id="ghF" style="display:flex;gap:8px;flex-wrap:wrap"><input id="ghT" type="password" autocomplete="off" placeholder="${on?'Clave guardada':'ghp_…'}" style="flex:1 1 220px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px"><button class="btn sm">${on?'Cambiar clave':'Activar'}</button>${on?'<button type="button" class="btn sm ghost" id="ghOff">Desactivar</button>':''}</form>
+  <p class="note" id="ghMsg"></p></div>`;
+  $('#dlg').classList.add('open');
+  $('#ghF').addEventListener('submit',async e=>{
+    e.preventDefault();const t=$('#ghT').value.trim();if(!t)return;
+    const prev=cloud.token();ls.set('ghToken',t);ls.set('ghErr','');$('#ghMsg').textContent='Revisando la clave…';
+    try{
+      await cloud.api('/gists?per_page=1');
+      ls.set('ghGist','');
+      const restored=await cloud.pull(true);
+      await cloud.push();
+      $('#ghMsg').textContent=restored?'Listo: recuperé la lista desde tu respaldo.':'Listo: el respaldo quedó activado.';
+      if(restored)afterRestore();
+      setTimeout(()=>$('#dlg').classList.remove('open'),1400);
+    }catch(err){ls.set('ghToken',prev);$('#ghMsg').textContent=err.auth?'GitHub no aceptó esa clave. Revisa que la copiaste completa y que tiene marcado "gist".':'No me pude conectar con GitHub. Inténtalo de nuevo.'}
+    drawGh();
+  });
+  $('#ghOff')?.addEventListener('click',()=>{ls.set('ghToken','');ls.set('ghGist','');ls.set('ghLast',0);drawGh();$('#dlg').classList.remove('open');toast('Respaldo desactivado. El archivo sigue en tu GitHub')});
+});
+function afterRestore(){toast(`Recuperé ${items.length} títulos desde tu respaldo`)}
+
+// startup: first the backup, then the JustWatch titles (once per device)
 (async()=>{
+  drawGh();
+  try{if(await cloud.pull())afterRestore();else if(ls.get('savedAt',0)>ls.get('ghLast',0))cloud.schedule()}catch(e){if(e.auth){ls.set('ghErr','auth');drawGh()}}
   try{
     const r=await fetch('import.json',{cache:'no-store'});if(!r.ok)return;
     const d=await r.json();const list=d.items||[];const tag=String(d.version||'');
@@ -472,6 +560,7 @@ $('#impFile').addEventListener('change',async e=>{
     if(need.length)await refreshMany(need,'Cargando datos');
   }catch(e){}
 })();
+setInterval(drawGh,60000);
 
 render();
 }
