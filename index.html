@@ -452,9 +452,10 @@ function norm(x){
   return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined};
 }
 function merge(list){
-  const key=m=>m.imdb||m.kind+':'+m.t.toLowerCase();
-  const have=new Set(items.map(key));let n=0;const added=[];
-  for(const raw of list){const m=norm(raw);if(!m||have.has(key(m)))continue;if(items.some(x=>x.id===m.id))m.id=newId();items.push(m);have.add(key(m));added.push(m);n++}
+  const keys=m=>[m.imdb,m.kind+':'+m.t.toLowerCase()+':'+(m.y||'')].filter(Boolean);
+  const loose=m=>m.kind+':'+m.t.toLowerCase();
+  const have=new Set(items.flatMap(m=>[...keys(m),loose(m)]));let n=0;const added=[];
+  for(const raw of list){const m=norm(raw);if(!m||keys(m).some(k=>have.has(k))||have.has(loose(m)))continue;if(items.some(x=>x.id===m.id))m.id=newId();items.push(m);keys(m).forEach(k=>have.add(k));have.add(loose(m));added.push(m);n++}
   save();render();return added;
 }
 $('#impFile').addEventListener('change',async e=>{

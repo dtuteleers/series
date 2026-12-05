@@ -1,0 +1,548 @@
+{
+ "version": "justwatch-2026-12-05",
+ "source": "JustWatch",
+ "items": [
+  {
+   "t": "Un camino a casa",
+   "kind": "peli",
+   "y": 2016,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504996637
+  },
+  {
+   "t": "The White Lotus",
+   "kind": "serie",
+   "y": 2021,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504995637
+  },
+  {
+   "t": "SEAL Team",
+   "kind": "serie",
+   "y": 2017,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504994637
+  },
+  {
+   "t": "The Morning Show",
+   "kind": "serie",
+   "y": 2019,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504993637
+  },
+  {
+   "t": "Ted Lasso",
+   "kind": "serie",
+   "y": 2020,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504992637
+  },
+  {
+   "t": "A un millón de millas",
+   "kind": "peli",
+   "y": 2023,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504991637
+  },
+  {
+   "t": "Los niños del paraíso",
+   "kind": "peli",
+   "y": 1997,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504990637
+  },
+  {
+   "t": "Billy Elliot (Quiero bailar)",
+   "kind": "peli",
+   "y": 2000,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504989637
+  },
+  {
+   "t": "Akeelah contra todos",
+   "kind": "peli",
+   "y": 2006,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504988637
+  },
+  {
+   "t": "Cielo de octubre",
+   "kind": "peli",
+   "y": 1999,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504987637
+  },
+  {
+   "t": "Fleabag",
+   "kind": "serie",
+   "y": 2016,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504986637
+  },
+  {
+   "t": "Para toda la humanidad",
+   "kind": "serie",
+   "y": 2019,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504985637
+  },
+  {
+   "t": "Bomba en el Pan Am 103",
+   "kind": "serie",
+   "y": 2025,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504984637
+  },
+  {
+   "t": "Guerra Mundial Z",
+   "kind": "peli",
+   "y": 2013,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504983637
+  },
+  {
+   "t": "The Equalizer",
+   "kind": "peli",
+   "y": 2014,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504982637
+  },
+  {
+   "t": "The Equalizer",
+   "kind": "serie",
+   "y": 1985,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504981637
+  },
+  {
+   "t": "Genius",
+   "kind": "serie",
+   "y": 2017,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504980637
+  },
+  {
+   "t": "El encargado",
+   "kind": "serie",
+   "y": 2022,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504979637
+  },
+  {
+   "t": "La llegada",
+   "kind": "peli",
+   "y": 2016,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504978637
+  },
+  {
+   "t": "1923",
+   "kind": "serie",
+   "y": 2022,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504977637
+  },
+  {
+   "t": "Love Story: John F. Kennedy Jr. y Carolyn Bessette",
+   "kind": "serie",
+   "y": 2026,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504976637
+  },
+  {
+   "t": "Mentes brillantes",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504975637
+  },
+  {
+   "t": "Teherán",
+   "kind": "serie",
+   "y": 2020,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504974637
+  },
+  {
+   "t": "Los años nuevos",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504973637
+  },
+  {
+   "t": "Black Rabbit",
+   "kind": "serie",
+   "y": 2025,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504972637
+  },
+  {
+   "t": "Fallout",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504971637
+  },
+  {
+   "t": "Pluribus",
+   "kind": "serie",
+   "y": 2025,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504970637
+  },
+  {
+   "t": "Operaciones Especiales: Lioness",
+   "kind": "serie",
+   "y": 2023,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504969637
+  },
+  {
+   "t": "La lista final: Lobo negro",
+   "kind": "serie",
+   "y": 2025,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504968637
+  },
+  {
+   "t": "El Chacal",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504967637
+  },
+  {
+   "t": "Separación",
+   "kind": "serie",
+   "y": 2022,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504966637
+  },
+  {
+   "t": "Observada",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504965637
+  },
+  {
+   "t": "El niño que domó el viento",
+   "kind": "peli",
+   "y": 2019,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504964637
+  },
+  {
+   "t": "Mayor of Kingstown",
+   "kind": "serie",
+   "y": 2021,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504963637
+  },
+  {
+   "t": "Close",
+   "kind": "peli",
+   "y": 2022,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504962637
+  },
+  {
+   "t": "El profesor (Detachment)",
+   "kind": "peli",
+   "y": 2011,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504961637
+  },
+  {
+   "t": "The Looming Tower",
+   "kind": "serie",
+   "y": 2018,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504960637
+  },
+  {
+   "t": "Oppenheimer",
+   "kind": "peli",
+   "y": 2023,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504959637
+  },
+  {
+   "t": "Al frente de la clase",
+   "kind": "peli",
+   "y": 2008,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504958637
+  },
+  {
+   "t": "The Night Of. Un juicio a la justicia",
+   "kind": "serie",
+   "y": 2016,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504957637
+  },
+  {
+   "t": "Juegos sagrados",
+   "kind": "serie",
+   "y": 2018,
+   "who": [
+    "daniel"
+   ],
+   "seen": false,
+   "added": 1796504956637
+  },
+  {
+   "t": "Te encontraré",
+   "kind": "serie",
+   "y": 2026,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504996637,
+   "added": 1796504896637
+  },
+  {
+   "t": "Senna",
+   "kind": "peli",
+   "y": 2010,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504995637,
+   "added": 1796504896636
+  },
+  {
+   "t": "El Pingüino",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504994637,
+   "added": 1796504896635
+  },
+  {
+   "t": "La sociedad de la nieve",
+   "kind": "peli",
+   "y": 2023,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504993637,
+   "added": 1796504896634
+  },
+  {
+   "t": "Prisionero de guerra",
+   "kind": "serie",
+   "y": 2011,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504992637,
+   "added": 1796504896633
+  },
+  {
+   "t": "Marvel - Daredevil",
+   "kind": "serie",
+   "y": 2015,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504991637,
+   "added": 1796504896632
+  },
+  {
+   "t": "Historias de Chesapeake",
+   "kind": "serie",
+   "y": 2016,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504990637,
+   "added": 1796504896631
+  },
+  {
+   "t": "Pachinko",
+   "kind": "serie",
+   "y": 2022,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504989637,
+   "added": 1796504896630
+  },
+  {
+   "t": "Senna",
+   "kind": "serie",
+   "y": 2024,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504988637,
+   "added": 1796504896629
+  },
+  {
+   "t": "The Expanse",
+   "kind": "serie",
+   "y": 2015,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504987637,
+   "added": 1796504896628
+  },
+  {
+   "t": "Jack Ryan de Tom Clancy",
+   "kind": "serie",
+   "y": 2018,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504986637,
+   "added": 1796504896627
+  },
+  {
+   "t": "Succession",
+   "kind": "serie",
+   "y": 2018,
+   "who": [
+    "daniel"
+   ],
+   "seen": true,
+   "seenAt": 1796504985637,
+   "added": 1796504896626
+  }
+ ]
+}
