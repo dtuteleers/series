@@ -122,7 +122,7 @@ span.chip{cursor:default}
 </head>
 <body>
 <header class="wrap">
-  <div class="top"><h1>Series y Películas</h1><span class="status" id="status">Guardado en este dispositivo</span></div>
+  <div class="top"><h1>Series y Películas</h1><span class="status" id="status"></span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="row2">
     <div class="seg" id="kind"><button data-k="serie" class="on">Series</button><button data-k="peli">Películas</button></div>
@@ -422,7 +422,7 @@ async function refreshMany(list,label){
     $('#status').textContent=`${label} ${i+1} de ${list.length}…`;
     try{if(await lookup(list[i],true))ok++}catch(e){toast('Se alcanzó el límite diario de IMDb; sigue mañana');break}
   }
-  $('#status').textContent='Guardado en este dispositivo';
+  $('#status').textContent='';
   return ok;
 }
 $('#refreshAll').addEventListener('click',async()=>{
