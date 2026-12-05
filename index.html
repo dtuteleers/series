@@ -135,7 +135,7 @@ span.chip{cursor:default}
   <p class="hint" id="hint" style="display:none"></p>
 </header>
 <main class="wrap"><div class="list" id="list"></div>
-  <div class="tools"><button id="exp">Descargar respaldo</button><label>Cargar respaldo<input type="file" accept="application/json,.json" id="impFile"></label><button id="refreshAll">Actualizar todos los datos</button><button id="ghBtn">Respaldo en GitHub: desactivado</button></div>
+  <div class="tools"><button id="refreshAll">Actualizar todos los datos</button><button id="ghBtn">Respaldo en GitHub: desactivado</button></div>
   <p class="note" style="text-align:center;margin:-28px 0 40px">Notas de IMDb vía OMDb. Resúmenes, portadas y plataformas vía TMDB y JustWatch. Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.</p>
 </main>
 
@@ -439,10 +439,7 @@ $('#refreshAll').addEventListener('click',async()=>{
 });
 
 // backup
-$('#exp').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify({app:'series',v:1,items},null,1)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='series-respaldo-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-});
+// backup helpers (used by the GitHub backup and the JustWatch load)
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
@@ -455,10 +452,6 @@ function merge(list){
   for(const raw of list){const m=norm(raw);if(!m||keys(m).some(k=>have.has(k))||have.has(loose(m)))continue;if(items.some(x=>x.id===m.id))m.id=newId();items.push(m);keys(m).forEach(k=>have.add(k));have.add(loose(m));added.push(m);n++}
   save();render();return added;
 }
-$('#impFile').addEventListener('change',async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());const added=merge(Array.isArray(d)?d:d.items||[]);toast(`${added.length} títulos cargados`)}catch(err){toast('Ese archivo no es un respaldo válido')}
-});
 
 // ---- automatic backup in a private GitHub Gist ----
 const GIST_FILE='series-respaldo.json',GIST_DESC='Series - respaldo automático';
