@@ -117,11 +117,12 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
     <label class="find"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar en la lista"></label>
   </div>
   <form class="add" id="addForm" autocomplete="off"><input id="addT" placeholder="Añadir serie…" aria-label="Título para añadir"><button class="btn" id="addBtn">Añadir</button></form>
-  <p class="hint" id="hint">Escribe el título: se busca en IMDb el año, la nota, el resumen y la portada.</p>
+  <p class="hint" id="hint">Escribe el título, en español o en inglés: se busca la nota de IMDb, el resumen, la portada y dónde verla en Chile.</p>
   <div class="imp" id="imp" hidden><p id="impTxt"></p><button class="btn sm" id="impGo">Importar</button><button class="btn sm ghost" id="impNo">Ahora no</button></div>
 </header>
 <main class="wrap"><div class="list" id="list"></div>
-  <div class="tools"><button id="exp">Descargar respaldo</button><label>Cargar respaldo<input type="file" accept="application/json,.json" id="impFile"></label><button id="refreshAll">Actualizar notas de IMDb</button></div>
+  <div class="tools"><button id="exp">Descargar respaldo</button><label>Cargar respaldo<input type="file" accept="application/json,.json" id="impFile"></label><button id="refreshAll">Actualizar todos los datos</button></div>
+  <p class="note" style="text-align:center;margin:-28px 0 40px">Notas de IMDb vía OMDb. Resúmenes, portadas y plataformas vía TMDB y JustWatch. Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.</p>
 </main>
 
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
@@ -130,6 +131,7 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 <script>
 {
 const OMDB_KEY='eaf2eaa7';
+const TMDB_KEY='64bf685ee0453b8655bc2ba679bbabee';
 const PEOPLE=[{id:'daniel',n:'Daniel',c:'#2f6fe0'},{id:'cata',n:'Cata',c:'#d6336c'},{id:'ninos',n:'Niños',c:'#f08c00'}];
 const PLATS=[['Netflix','#c8102e'],['Prime Video','#0f79af'],['Disney+','#1a3a8f'],['HBO Max','#5b2bd6'],['Apple TV+','#3a3a3c'],['Paramount+','#0064ff'],['Universal+','#1d4e9e'],['Mubi','#0d0d0d'],['Crunchyroll','#f47521'],['YouTube','#cc0000'],['Cine','#6b5b3e'],['Otra','#6b6b78']];
 const pColor=n=>(PLATS.find(p=>p[0]===n)||PLATS[PLATS.length-1])[1];
@@ -178,7 +180,7 @@ function row(m){
   const who=st.tab==='visto'?'':PEOPLE.filter(p=>p.id!==st.tab&&(m.who||[]).includes(p.id)).map(p=>`<i style="background:${p.c}" title="También en ${p.n}"></i>`).join('');
   const r=fmtR(m.rating);
   return `<div class="item"><button class="chk${m.seen?' on':''}" data-chk="${esc(m.id)}" aria-label="${m.seen?'Volver a pendientes':'Marcar como visto'}: ${esc(m.t)}"><span>✓</span></button>
-  <button class="open" data-open="${esc(m.id)}"><span class="ti">${esc(m.t)}${m.y?`<small>${esc(m.y)}</small>`:''}</span><span class="rate${r?'':' na'}">${r?`<b>IMDb</b>${r}`:busy.has(m.id)?'':'–'}</span><span class="sub">${busy.has(m.id)?'<span class="busy">Buscando en IMDb…</span>':plats}${who?`<span class="who">${who}</span>`:''}</span></button>
+  <button class="open" data-open="${esc(m.id)}"><span class="ti">${esc(m.t)}${m.y?`<small>${esc(m.y)}</small>`:''}</span><span class="rate${r?'':' na'}">${r?`<b>IMDb</b>${r}`:busy.has(m.id)?'':'–'}</span><span class="sub">${busy.has(m.id)?'<span class="busy">Buscando datos…</span>':plats}${who?`<span class="who">${who}</span>`:''}</span></button>
   <span class="arrow" aria-hidden="true">›</span></div>`;
 }
 
@@ -198,9 +200,38 @@ async function omdb(params){
   const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);
   return r.json();
 }
+async function tmdb(path,params={}){
+  const u=new URL('https://api.themoviedb.org/3'+path);u.searchParams.set('api_key',TMDB_KEY);
+  for(const k in params)u.searchParams.set(k,params[k]);
+  const r=await fetch(u);if(!r.ok)throw new Error('tmdb '+r.status);return r.json();
+}
+const PROV=[[/netflix/i,'Netflix'],[/prime video|amazon prime/i,'Prime Video'],[/disney/i,'Disney+'],[/hbo|^max\b/i,'HBO Max'],[/apple tv/i,'Apple TV+'],[/paramount/i,'Paramount+'],[/universal/i,'Universal+'],[/mubi/i,'Mubi'],[/crunchyroll/i,'Crunchyroll'],[/youtube/i,'YouTube']];
+const mapProv=list=>[...new Set((list||[]).map(p=>(PROV.find(x=>x[0].test(p.provider_name))||[])[1]).filter(Boolean))];
+// Spanish title, overview, poster and Chilean platforms from TMDB
+async function tmdbInfo(imdb,kind){
+  const f=await tmdb('/find/'+imdb,{external_source:'imdb_id',language:'es-CL'});
+  let t=(kind==='serie'?f.tv_results:f.movie_results)?.[0],tk=kind==='serie'?'tv':'movie';
+  if(!t){t=(kind==='serie'?f.movie_results:f.tv_results)?.[0];tk=tk==='tv'?'movie':'tv'}
+  if(!t)return null;
+  let ov=t.overview||'';
+  if(!ov){try{const e=await tmdb(`/${tk}/${t.id}`,{language:'es-ES'});ov=e.overview||''}catch(e){}}
+  let plat=null;
+  try{const w=await tmdb(`/${tk}/${t.id}/watch/providers`);const cl=w.results?.CL;plat=cl?mapProv(cl.flatrate):[]}catch(e){}
+  return {title:t.name||t.title||'',overview:ov,poster:t.poster_path?'https://image.tmdb.org/t/p/w500'+t.poster_path:'',plat};
+}
+async function tmdbFindImdb(m){
+  const kinds=m.kind==='serie'?['tv','movie']:['movie','tv'];
+  for(const k of kinds){
+    const p={query:m.t,language:'es-CL'};if(m.y)p[k==='tv'?'first_air_date_year':'year']=m.y;
+    const s=await tmdb('/search/'+k,p);const hit=s.results?.[0];
+    if(hit){const x=await tmdb(`/${k}/${hit.id}/external_ids`);if(x.imdb_id)return x.imdb_id}
+  }
+  return '';
+}
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:null};
 async function findId(m){
   if(m.imdb)return m.imdb;
+  try{const id=await tmdbFindImdb(m);if(id)return id}catch(e){}
   const types=m.kind==='serie'?['series','movie']:['movie','series'];
   for(const type of types){
     const p={t:m.t,type};if(m.y)p.y=m.y;
@@ -232,6 +263,11 @@ async function lookup(m,quiet){
     if(d.Plot&&d.Plot!=='N/A'&&!n.synEdited)n.syn=String(d.Plot).slice(0,700);
     if(safeImg(d.Poster))n.poster=d.Poster;
     if(d.Type==='series')n.kind='serie';else if(d.Type==='movie')n.kind='peli';
+    try{const ti=await tmdbInfo(n.imdb,n.kind);
+      if(ti){if(ti.title&&!n.keepTitle)n.t=ti.title.slice(0,120);
+        if(ti.overview&&!n.synEdited){n.syn=ti.overview.slice(0,700);n.synLang='es'}else if(!n.synEdited)n.synLang='en';
+        if(safeImg(ti.poster))n.poster=ti.poster;
+        if(ti.plat&&!n.platEdited)n.plat=ti.plat}}catch(e){}
     n.checked=new Date().toLocaleDateString('es-CL',{day:'numeric',month:'short',year:'numeric'});
     busy.delete(m.id);put(n);
     if(!quiet&&n.kind!==st.kind)toast(`"${n.t}" es ${n.kind==='serie'?'una serie':'una película'}: la moví a ${n.kind==='serie'?'Series':'Películas'}`);
@@ -264,7 +300,7 @@ function detail(){
    <div class="lab">Dónde verla en Chile</div><div class="chips">${PLATS.map(p=>`<button class="chip${(m.plat||[]).includes(p[0])?' on':''}" data-plat="${esc(p[0])}" aria-pressed="${(m.plat||[]).includes(p[0])}"><i style="background:${p[1]}"></i>${esc(p[0])}</button>`).join('')}</div>
    <div class="lab">En la lista de</div><div class="chips">${PEOPLE.map(p=>`<button class="chip${(m.who||[]).includes(p.id)?' on':''}" data-who="${p.id}" aria-pressed="${(m.who||[]).includes(p.id)}"><i style="background:${p.c}"></i>${p.n}</button>`).join('')}</div>
    <div class="links"><a href="${esc(imdbUrl(m))}" target="_blank" rel="noopener">${m.imdb?'Ficha en IMDb':'Buscar en IMDb'} ↗</a><a href="${esc(jwUrl(m))}" target="_blank" rel="noopener">Ver en JustWatch Chile ↗</a></div>
-   ${m.checked?`<p class="note">Datos de IMDb (vía OMDb) al ${esc(m.checked)}. El resumen viene en inglés.</p>`:''}
+   ${m.checked?`<p class="note">Nota de IMDb (vía OMDb), resumen y plataformas de TMDB/JustWatch al ${esc(m.checked)}.${m.synLang==='en'?' Este título no tiene resumen en español; va el de IMDb en inglés.':''}${m.platEdited?' Plataformas marcadas a mano.':''}</p>`:''}
   </div></div>
   ${editMode?`<form class="edit" id="editF"><label class="full">Título<input id="eT" value="${esc(m.t)}"></label><label>Año<input id="eY" inputmode="numeric" maxlength="4" value="${esc(m.y||'')}"></label><label>Nota IMDb<input id="eR" inputmode="decimal" value="${esc(r)}"></label><label>Código IMDb<input id="eI" placeholder="tt1234567" value="${esc(m.imdb||'')}"></label><label class="full">Resumen<textarea id="eS">${esc(m.syn||'')}</textarea></label><p class="note full" style="margin:0">¿Salió otra serie con el mismo nombre? Pega el código tt de la ficha correcta de IMDb y toca "Actualizar desde IMDb".</p><div class="full" style="display:flex;gap:8px"><button class="btn sm">Guardar</button><button type="button" class="btn sm ghost" data-editoff>Cancelar</button></div></form>`:''}
   <div class="dfoot"><button class="btn sm" data-seen>${m.seen?'Volver a pendientes':'✓ Marcar como vista'}</button>${editMode?'':'<button class="btn sm ghost" data-editon>Editar datos</button>'}<button class="btn sm ghost" data-relook${b?' disabled':''}>Actualizar desde IMDb</button><span class="sp"></span><button class="btn sm ghost" data-del>Eliminar</button></div>`;
@@ -298,7 +334,7 @@ document.addEventListener('click',e=>{
   if(d.close!==undefined){closeDetail();return}
   if(d.chk){const m=items.find(x=>x.id===d.chk);if(m)toggleSeen(m);return}
   const m=cur;if(!m)return;
-  if(d.plat){const p=m.plat||[];put({...m,plat:p.includes(d.plat)?p.filter(x=>x!==d.plat):[...p,d.plat]});return}
+  if(d.plat){const p=m.plat||[];put({...m,platEdited:true,plat:p.includes(d.plat)?p.filter(x=>x!==d.plat):[...p,d.plat]});return}
   if(d.who){const w=m.who||[];const nw=w.includes(d.who)?w.filter(x=>x!==d.who):[...w,d.who];if(!nw.length&&!m.seen){toast('Debe quedar en al menos una lista');return}put({...m,who:nw});return}
   if(d.seen!==undefined){toggleSeen(m);return}
   if(d.editon!==undefined){editMode=true;detail();$('#eT')?.focus();return}
