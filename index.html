@@ -35,7 +35,16 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .find{flex:1 1 180px}
 .find input{width:100%;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-size:16px}
-.add{display:flex;gap:8px;margin:14px 0 6px}
+.add{display:flex;gap:8px;margin:14px 0 6px;position:relative}
+.sug{position:absolute;left:0;right:0;top:56px;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.25);overflow:hidden;max-height:70vh;overflow-y:auto}
+.sug[hidden]{display:none}
+.sug button{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:8px 12px;min-height:64px}
+.sug button:last-child{border-bottom:0}
+.sug button.on,.sug button:hover{background:var(--bg)}
+.sug img,.sug .ph{width:40px;height:60px;border-radius:5px;object-fit:cover;background:var(--line)}
+.sug b{display:block;font-size:16px;overflow-wrap:anywhere}
+.sug small{color:var(--mute);font-size:13px}
+.sug .msg{padding:14px;color:var(--mute);font-size:14px}
 .add input{flex:1;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-size:16px}
 .btn{height:50px;padding:0 20px;border-radius:14px;border:0;background:var(--accbg);color:var(--accink);font-weight:700;white-space:nowrap}
 .btn.sm{height:42px;border-radius:999px;padding:0 16px}
@@ -119,7 +128,7 @@ span.chip{cursor:default}
     <div class="seg" id="kind"><button data-k="serie" class="on">Series</button><button data-k="peli">Películas</button></div>
     <label class="find"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar en la lista"></label>
   </div>
-  <form class="add" id="addForm" autocomplete="off"><input id="addT" placeholder="Añadir serie…" aria-label="Título para añadir"><button class="btn" id="addBtn">Añadir</button></form>
+  <form class="add" id="addForm" autocomplete="off"><input id="addT" placeholder="Añadir serie…" aria-label="Título para añadir" role="combobox" aria-controls="sug" aria-autocomplete="list" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn" id="addBtn">Añadir</button><div class="sug" id="sug" role="listbox" hidden></div></form>
   <p class="hint" id="hint" style="display:none"></p>
   <div class="imp" id="imp" hidden><p id="impTxt"></p><button class="btn sm" id="impGo">Importar</button><button class="btn sm ghost" id="impNo">Ahora no</button></div>
 </header>
@@ -234,6 +243,7 @@ async function tmdbFindImdb(m){
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:null};
 async function findId(m){
   if(m.imdb)return m.imdb;
+  if(m.tmdb){try{const x=await tmdb(`/${m.tmdbType}/${m.tmdb}/external_ids`);if(x.imdb_id)return x.imdb_id}catch(e){}}
   try{const id=await tmdbFindImdb(m);if(id)return id}catch(e){}
   const types=m.kind==='serie'?['series','movie']:['movie','series'];
   for(const type of types){
@@ -283,10 +293,61 @@ async function lookup(m,quiet){
   }
 }
 
+// add + suggestions while typing (TMDB search)
+let sugs=[],sugI=-1,sugT,sugSeq=0;
+const sugBox=$('#sug'),addIn=$('#addT');
+function hideSug(){sugBox.hidden=true;sugs=[];sugI=-1;addIn.setAttribute('aria-expanded','false')}
+function drawSug(msg){
+  if(msg){sugBox.innerHTML=`<div class="msg">${esc(msg)}</div>`;sugBox.hidden=false;return}
+  if(!sugs.length){hideSug();return}
+  sugBox.innerHTML=sugs.map((r,i)=>`<button type="button" role="option" class="${i===sugI?'on':''}" data-sug="${i}">${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span><b>${esc(r.t)}</b><small>${r.kind==='serie'?'Serie':'Película'}${r.y?' · '+r.y:''}${r.orig&&r.orig.toLowerCase()!==r.t.toLowerCase()?' · '+esc(r.orig):''}</small></span></button>`).join('');
+  sugBox.hidden=false;addIn.setAttribute('aria-expanded','true');
+}
+async function fetchSug(q){
+  const seq=++sugSeq;
+  try{
+    const d=await tmdb('/search/multi',{query:q,language:'es-CL',include_adult:'false'});
+    if(seq!==sugSeq)return;
+    const res=(d.results||[]).filter(r=>r.media_type==='tv'||r.media_type==='movie').map(r=>({
+      tmdb:r.id,tmdbType:r.media_type,kind:r.media_type==='tv'?'serie':'peli',
+      t:String(r.name||r.title||'').slice(0,120),orig:String(r.original_name||r.original_title||''),
+      y:parseInt(r.first_air_date||r.release_date,10)||undefined,
+      poster:r.poster_path?'https://image.tmdb.org/t/p/w92'+r.poster_path:'',pop:r.popularity||0
+    })).filter(r=>r.t);
+    // current kind (Series/Películas) first, then by TMDB order
+    res.sort((a,b)=>(b.kind===st.kind)-(a.kind===st.kind));
+    sugs=res.slice(0,7);sugI=-1;
+    if(addIn.value.trim().length>=2)drawSug(sugs.length?'':'Sin coincidencias; toca Añadir para guardarlo igual');
+  }catch(e){if(seq===sugSeq)hideSug()}
+}
+addIn.addEventListener('input',()=>{
+  clearTimeout(sugT);const q=addIn.value.trim();
+  if(q.length<2){sugSeq++;hideSug();return}
+  sugT=setTimeout(()=>fetchSug(q),250);
+});
+addIn.addEventListener('keydown',e=>{
+  if(sugBox.hidden||!sugs.length){if(e.key==='Escape')hideSug();return}
+  if(e.key==='ArrowDown'){e.preventDefault();sugI=(sugI+1)%sugs.length;drawSug()}
+  else if(e.key==='ArrowUp'){e.preventDefault();sugI=(sugI-1+sugs.length)%sugs.length;drawSug()}
+  else if(e.key==='Escape'){hideSug()}
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#addForm'))hideSug()});
+sugBox.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(b)addFrom(sugs[+b.dataset.sug])});
+function addFrom(r){
+  const dup=items.find(x=>x.tmdb===r.tmdb&&x.tmdbType===r.tmdbType);
+  addIn.value='';sugSeq++;hideSug();
+  if(dup){toast(`"${dup.t}" ya está en la lista`);return}
+  const m={id:newId(),t:r.t,kind:r.kind,y:r.y,tmdb:r.tmdb,tmdbType:r.tmdbType,poster:r.poster.replace('/w92/','/w500/'),who:[st.tab],plat:[],seen:false,added:Date.now()};
+  if(m.kind!==st.kind){st.kind=m.kind;ls.set('kind',st.kind)}
+  put(m);lookup(m,true).then(ok=>{if(ok===false)toast('No se encontró la nota de IMDb para "'+m.t+'"')});
+}
 $('#addForm').addEventListener('submit',e=>{
-  e.preventDefault();const t=$('#addT').value.trim();if(!t)return;
+  e.preventDefault();
+  if(!sugBox.hidden&&sugI>=0&&sugs[sugI]){addFrom(sugs[sugI]);return}
+  const t=addIn.value.trim();if(!t)return;
+  sugSeq++;hideSug();
   const m={id:newId(),t:t.slice(0,120),kind:st.kind,who:[st.tab],plat:[],seen:false,added:Date.now()};
-  $('#addT').value='';put(m);lookup(m);
+  addIn.value='';put(m);lookup(m);
 });
 
 // detail
@@ -377,7 +438,7 @@ $('#exp').addEventListener('click',()=>{
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
-  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined};
+  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined};
 }
 function merge(list){
   const key=m=>m.imdb||m.kind+':'+m.t.toLowerCase();
