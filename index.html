@@ -89,6 +89,9 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .chip{height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .chip i{width:9px;height:9px;border-radius:3px}
+span.chip{cursor:default}
+.chip.edt{border-style:dashed;color:var(--acc)}
+.nop{color:var(--mute);font-size:14px;align-self:center;margin-right:4px}
 .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-weight:600}
 .links a{color:var(--acc);text-decoration:none}
 .links a:hover{text-decoration:underline}
@@ -142,7 +145,7 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem('pend.'+k))??d}cat
 let items=ls.get('items',[]);
 const st={tab:ls.get('tab','daniel'),kind:ls.get('kind','serie'),q:''};
 const busy=new Set(),photos={};
-let cur=null,editMode=false;
+let cur=null,editMode=false,platOpen=false;
 
 const imdbId=v=>{const m=String(v||'').match(/tt\d{6,10}/);return m?m[0]:''};
 const imdbUrl=m=>m.imdb?`https://www.imdb.com/title/${m.imdb}/`:`https://www.imdb.com/find/?q=${encodeURIComponent(m.t+(m.y?' '+m.y:''))}`;
@@ -287,7 +290,7 @@ $('#addForm').addEventListener('submit',e=>{
 });
 
 // detail
-function openDetail(id,edit){cur=items.find(x=>x.id===id);if(!cur)return;editMode=!!edit;detail();$('#dlg').classList.add('open');loadPhoto(id);setTimeout(()=>$('#box .close')?.focus(),30)}
+function openDetail(id,edit){cur=items.find(x=>x.id===id);if(!cur)return;editMode=!!edit;platOpen=false;detail();$('#dlg').classList.add('open');loadPhoto(id);setTimeout(()=>$('#box .close')?.focus(),30)}
 const closeDetail=()=>{$('#dlg').classList.remove('open');cur=null};
 function detail(){
   const m=cur;if(!m)return;const r=fmtR(m.rating),b=busy.has(m.id),ph=photos[m.id]||safeImg(m.poster);
@@ -297,7 +300,7 @@ function detail(){
    <h2>${esc(m.t)}</h2>
    <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${m.votes?' · '+m.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${b?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
    <p class="syn${m.syn?'':' na'}">${m.syn?esc(m.syn):b?'Buscando resumen…':'Sin resumen todavía.'}</p>
-   <div class="lab">Dónde verla en Chile</div><div class="chips">${PLATS.map(p=>`<button class="chip${(m.plat||[]).includes(p[0])?' on':''}" data-plat="${esc(p[0])}" aria-pressed="${(m.plat||[]).includes(p[0])}"><i style="background:${p[1]}"></i>${esc(p[0])}</button>`).join('')}</div>
+   <div class="lab">Dónde verla en Chile</div><div class="chips">${platOpen?PLATS.map(p=>`<button class="chip${(m.plat||[]).includes(p[0])?' on':''}" data-plat="${esc(p[0])}" aria-pressed="${(m.plat||[]).includes(p[0])}"><i style="background:${p[1]}"></i>${esc(p[0])}</button>`).join('')+`<button class="chip edt" data-platedit>Listo</button>`:((m.plat||[]).length?m.plat.map(p=>`<span class="chip on"><i style="background:${pColor(p)}"></i>${esc(p)}</span>`).join(''):`<span class="nop">${b?'Buscando…':'Sin información de streaming en Chile'}</span>`)+`<button class="chip edt" data-platedit>${(m.plat||[]).length?'Cambiar':'Agregar'}</button>`}</div>
    <div class="lab">En la lista de</div><div class="chips">${PEOPLE.map(p=>`<button class="chip${(m.who||[]).includes(p.id)?' on':''}" data-who="${p.id}" aria-pressed="${(m.who||[]).includes(p.id)}"><i style="background:${p.c}"></i>${p.n}</button>`).join('')}</div>
    <div class="links"><a href="${esc(imdbUrl(m))}" target="_blank" rel="noopener">${m.imdb?'Ficha en IMDb':'Buscar en IMDb'} ↗</a><a href="${esc(jwUrl(m))}" target="_blank" rel="noopener">Ver en JustWatch Chile ↗</a></div>
    ${m.checked?`<p class="note">Nota de IMDb (vía OMDb), resumen y plataformas de TMDB/JustWatch al ${esc(m.checked)}.${m.synLang==='en'?' Este título no tiene resumen en español; va el de IMDb en inglés.':''}${m.platEdited?' Plataformas marcadas a mano.':''}</p>`:''}
@@ -326,7 +329,7 @@ async function setPhoto(file){
 
 document.addEventListener('click',e=>{
   if(e.target===$('#dlg')){closeDetail();return}
-  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook]');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook],[data-platedit]');if(!t)return;
   const d=t.dataset;
   if(d.tab){st.tab=d.tab;ls.set('tab',st.tab);render();return}
   if(d.k){st.kind=d.k;ls.set('kind',st.kind);render();return}
@@ -340,6 +343,7 @@ document.addEventListener('click',e=>{
   if(d.editon!==undefined){editMode=true;detail();$('#eT')?.focus();return}
   if(d.editoff!==undefined){editMode=false;detail();return}
   if(d.relook!==undefined){lookup(m);return}
+  if(d.platedit!==undefined){platOpen=!platOpen;detail();return}
   if(d.del!==undefined){const prev={...m};closeDetail();remove(m.id);toast('Eliminada',()=>put(prev))}
 });
 function toggleSeen(m){
