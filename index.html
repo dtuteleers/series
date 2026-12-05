@@ -157,7 +157,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('pend.'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('pend.'+k,JSON.stringify(v));return true}catch(e){return false}}};
 
-let items=ls.get('items',[]);
+let items=ls.get('items',[]).map(m=>Array.isArray(m.who)&&m.who.length>1?{...m,who:[m.who[0]]}:m);
 const st={tab:ls.get('tab','daniel'),kind:ls.get('kind','serie'),q:'',seen:ls.get('seenView',false)};
 if(st.tab==='visto'){st.tab='daniel';st.seen=true}
 const busy=new Set(),photos={};
@@ -415,7 +415,7 @@ document.addEventListener('click',e=>{
   if(d.chk){const m=items.find(x=>x.id===d.chk);if(m)toggleSeen(m);return}
   const m=cur;if(!m)return;
   if(d.plat){const p=m.plat||[];put({...m,platEdited:true,plat:p.includes(d.plat)?p.filter(x=>x!==d.plat):[...p,d.plat]});return}
-  if(d.who){const w=m.who||[];const nw=w.includes(d.who)?w.filter(x=>x!==d.who):[...w,d.who];if(!nw.length&&!m.seen){toast('Debe quedar en al menos una lista');return}put({...m,who:nw});return}
+  if(d.who){if((m.who||[])[0]===d.who&&(m.who||[]).length===1)return;const p=PEOPLE.find(x=>x.id===d.who);put({...m,who:[d.who]});if(!m.seen&&d.who!==st.tab)toast(`Movida a ${p.n}`);return}
   if(d.seen!==undefined){toggleSeen(m);return}
   if(d.editon!==undefined){editMode=true;detail();$('#eT')?.focus();return}
   if(d.editoff!==undefined){editMode=false;detail();return}
@@ -451,7 +451,7 @@ $('#refreshAll').addEventListener('click',async()=>{
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
-  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?who:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined};
+  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?[who[0]]:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined};
 }
 function merge(list){
   const keys=m=>[m.imdb,m.kind+':'+m.t.toLowerCase()+':'+(m.y||'')].filter(Boolean);
