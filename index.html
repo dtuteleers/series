@@ -284,6 +284,7 @@ async function findId(m){
 }
 async function lookup(m,quiet){
   busy.add(m.id);render();if(cur?.id===m.id)detail();
+  {const x=items.find(i=>i.id===m.id);if(x&&!x.checked){x.tries=(x.tries||0)+1;save()}}
   try{
     const id=await findId(m);
     const now=items.find(x=>x.id===m.id);if(!now)return;
@@ -298,6 +299,7 @@ async function lookup(m,quiet){
     const v=num(d.imdbVotes);if(v)n.votes=v;
     if(d.Plot&&d.Plot!=='N/A'&&!n.synEdited)n.syn=String(d.Plot).slice(0,700);
     if(safeImg(d.Poster))n.poster=d.Poster;
+    if(d.Type==='episode'&&n.fromRatings){busy.delete(m.id);remove(m.id);return false}
     if(d.Type==='series')n.kind='serie';else if(d.Type==='movie')n.kind='peli';
     try{const ti=await tmdbInfo(n.imdb,n.kind);
       if(ti){if(ti.title&&!n.keepTitle)n.t=ti.title.slice(0,120);
@@ -451,11 +453,16 @@ $('#q').addEventListener('input',e=>{st.q=e.target.value;render()});
 
 // bulk refresh, one at a time
 async function refreshMany(list,label){
-  let ok=0;
-  for(let i=0;i<list.length;i++){
-    $('#status').textContent=`${label} ${i+1} de ${list.length}…`;
-    try{if(await lookup(list[i],true))ok++}catch(e){toast('Se alcanzó el límite diario de IMDb; sigue mañana');break}
+  let ok=0,done=0,next=0,stop=false;
+  const show=()=>{$('#status').textContent=`${label} ${done} de ${list.length}…`};show();
+  async function worker(){
+    while(!stop&&next<list.length){
+      const m=list[next++];
+      try{if(await lookup(m,true))ok++}catch(e){if(!stop)toast('Se alcanzó el límite diario de IMDb; sigue mañana');stop=true}
+      done++;show();
+    }
   }
+  await Promise.all([worker(),worker(),worker()]);
   $('#status').textContent='';
   return ok;
 }
@@ -469,7 +476,7 @@ $('#refreshAll').addEventListener('click',async()=>{
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
-  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?[who[0]]:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined,myRating:(+x.myRating>=1&&+x.myRating<=10)?Math.round(+x.myRating):undefined};
+  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?[who[0]]:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined,myRating:(+x.myRating>=1&&+x.myRating<=10)?Math.round(+x.myRating):undefined,fromRatings:!!x.fromRatings||undefined,tries:+x.tries||undefined};
 }
 function merge(list){
   const keys=m=>[m.imdb,m.kind+':'+m.t.toLowerCase()+':'+(m.y||'')].filter(Boolean);
@@ -579,6 +586,8 @@ function afterRestore(){toast(`Recuperé ${items.length} títulos desde tu respa
     if(need.length)await refreshMany(need,'Cargando datos');
   }catch(e){}})();
   await importRatings();
+  const unfinished=items.filter(m=>!m.checked&&(m.tries||0)<3&&!busy.has(m.id));
+  if(unfinished.length)await refreshMany(unfinished,'Cargando datos');
 })();
 // your IMDb ratings (ratings.json): applied once per device
 async function importRatings(){
@@ -593,11 +602,10 @@ async function importRatings(){
       const kind=x.kind==='peli'?'peli':'serie';
       const m=items.find(i=>i.imdb===id)||items.find(i=>!i.imdb&&i.kind===kind&&i.t.toLowerCase()===String(x.t||'').toLowerCase()&&(!i.y||!x.y||i.y===+x.y));
       if(m){if(!m.myRating){m.myRating=v;upd++}if(!m.imdb)m.imdb=id;continue}
-      const n={id:newId(),t:String(x.t||id).slice(0,120),kind,y:+x.y||undefined,imdb:id,myRating:v,who:['daniel'],plat:[],seen:true,seenAt:+x.at||Date.now(),added:+x.at||Date.now()};
+      const n={id:newId(),fromRatings:true,t:String(x.t||'Cargando…').slice(0,120),kind,y:+x.y||undefined,imdb:id,myRating:v,who:['daniel'],plat:[],seen:true,seenAt:+x.at||Date.now(),added:+x.at||Date.now()};
       items.push(n);fresh.push(n);
     }
     save();render();
-    if(fresh.length)await refreshMany(fresh,'Cargando datos');
   }catch(e){}
 }
 setInterval(drawGh,60000);
