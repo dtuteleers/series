@@ -358,13 +358,53 @@ addIn.addEventListener('keydown',e=>{
 });
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#addForm'))hideSug()});
 sugBox.addEventListener('click',e=>{const b=e.target.closest('[data-sug]');if(b)addFrom(sugs[+b.dataset.sug])});
+// suggestion picked: show a preview first; nothing is saved until "Guardar"
+let pv=null;
 function addFrom(r){
+  addIn.value='';sugSeq++;hideSug();addIn.blur();
   const dup=items.find(x=>x.tmdb===r.tmdb&&x.tmdbType===r.tmdbType);
-  addIn.value='';sugSeq++;hideSug();
-  if(dup){toast(`"${dup.t}" ya está en la lista`);return}
-  const m={id:newId(),t:r.t,kind:r.kind,y:r.y,tmdb:r.tmdb,tmdbType:r.tmdbType,poster:r.poster.replace('/w92/','/w500/'),who:[st.tab],plat:[],seen:false,added:Date.now()};
+  if(dup){openDetail(dup.id);toast(`"${dup.t}" ya está en tu lista`);return}
+  pv={t:r.t,kind:r.kind,y:r.y,tmdb:r.tmdb,tmdbType:r.tmdbType,poster:r.poster.replace('/w92/','/w500/'),who:st.tab,loading:true,seenAsk:false};
+  cur=null;pending=null;drawPv();$('#dlg').classList.add('open');
+  loadPv(pv);
+}
+async function loadPv(p){
+  try{
+    const imdb=await findId(p);
+    if(imdb){
+      p.imdb=imdb;
+      const dupI=items.find(x=>x.imdb===imdb);
+      if(dupI&&pv===p){pv=null;openDetail(dupI.id);toast(`"${dupI.t}" ya está en tu lista`);return}
+      try{const d=await omdb({i:imdb,plot:'short'});if(d.Response==='True'){const rt=num(d.imdbRating);if(rt>0)p.rating=Math.round(rt*10)/10;const v=num(d.imdbVotes);if(v)p.votes=v;if(d.Plot&&d.Plot!=='N/A'){p.syn=d.Plot;p.synLang='en'}if(!p.y){const y=parseInt(d.Year,10);if(y)p.y=y}}}catch(e){}
+      try{const ti=await tmdbInfo(imdb,p.kind);if(ti){if(ti.title)p.t=ti.title;if(ti.overview){p.syn=ti.overview;p.synLang='es'}if(safeImg(ti.poster))p.poster=ti.poster;if(ti.plat)p.plat=ti.plat}}catch(e){}
+    }
+  }catch(e){}
+  p.loading=false;if(pv===p)drawPv();
+}
+function drawPv(){
+  const p=pv;if(!p)return;const r=fmtR(p.rating);
+  $('#box').innerHTML=`<button class="close" data-close aria-label="Cerrar">×</button>
+  <div class="dhead"><div><div class="cover">${safeImg(p.poster)?`<img src="${esc(p.poster)}" alt="Portada de ${esc(p.t)}" referrerpolicy="no-referrer">`:cover(p)}</div></div>
+   <div class="rest"><div class="dmeta"><span>${p.kind==='serie'?'Serie':'Película'}</span>${p.y?`<span>${esc(p.y)}</span>`:''}</div>
+   <h2>${esc(p.t)}</h2>
+   <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${p.votes?' · '+p.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${p.loading?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
+   <p class="syn${p.syn?'':' na'}">${p.syn?esc(p.syn):p.loading?'Buscando resumen…':'Sin resumen.'}</p>
+   <div class="lab">Dónde verla en Chile</div><div class="chips">${(p.plat||[]).length?p.plat.map(x=>`<span class="chip on"><i style="background:${pColor(x)}"></i>${esc(x)}</span>`).join(''):`<span class="nop">${p.loading?'Buscando…':'Sin información de streaming en Chile'}</span>`}</div>
+   ${p.imdb?`<div class="links"><a href="https://www.imdb.com/title/${esc(p.imdb)}/" target="_blank" rel="noopener">Ficha en IMDb ↗</a></div>`:''}
+   <div class="lab">Guardar en</div><div class="chips">${PEOPLE.map(x=>`<button class="chip${p.who===x.id?' on':''}" data-pvwho="${x.id}" aria-pressed="${p.who===x.id}"><i style="background:${x.c}"></i>${x.n}</button>`).join('')}</div>
+   ${p.seenAsk?`<div class="lab">¿Qué nota le pones?</div><div class="myr">${myrBtns(0,'pvrate')}</div>`:''}
+  </div></div>
+  <div class="dfoot"><button class="btn sm" data-pvsave>Guardar en pendientes</button><button class="btn sm ghost" data-pvseen>${p.seenAsk?'Cancelar':'Ya la vi'}</button><span class="sp"></span><button class="btn sm ghost" data-close>No guardar</button></div>`;
+}
+function savePv(seenRating){
+  const p=pv;if(!p)return;pv=null;$('#dlg').classList.remove('open');
+  const m={id:newId(),t:String(p.t).slice(0,120),kind:p.kind,y:p.y,tmdb:p.tmdb,tmdbType:p.tmdbType,imdb:p.imdb,rating:p.rating,votes:p.votes,syn:p.syn?String(p.syn).slice(0,700):undefined,synLang:p.synLang,poster:safeImg(p.poster)||undefined,plat:p.plat||[],who:[p.who],seen:!!seenRating,added:Date.now()};
+  if(seenRating){m.myRating=seenRating;m.seenAt=Date.now()}
+  if(!p.loading)m.checked=new Date().toLocaleDateString('es-CL',{day:'numeric',month:'short',year:'numeric'});
   if(m.kind!==st.kind){st.kind=m.kind;ls.set('kind',st.kind)}
-  put(m);lookup(m,true).then(ok=>{if(ok===false)toast('No se encontró la nota de IMDb para "'+m.t+'"')});
+  put(m);if(p.loading)lookup(m,true);
+  const who=PEOPLE.find(x=>x.id===p.who).n;
+  toast(seenRating?`"${m.t}" guardada en Visto (${who}) con nota ${seenRating}`:`"${m.t}" guardada en ${who}`);
 }
 $('#addForm').addEventListener('submit',e=>{
   e.preventDefault();
@@ -377,7 +417,7 @@ $('#addForm').addEventListener('submit',e=>{
 
 // detail
 function openDetail(id,edit){cur=items.find(x=>x.id===id);if(!cur)return;editMode=!!edit;platOpen=false;detail();$('#dlg').classList.add('open');loadPhoto(id);setTimeout(()=>$('#box .close')?.focus(),30)}
-const closeDetail=()=>{$('#dlg').classList.remove('open');cur=null;pending=null};
+const closeDetail=()=>{$('#dlg').classList.remove('open');cur=null;pending=null;pv=null};
 function detail(){
   const m=cur;if(!m)return;const r=fmtR(m.rating),b=busy.has(m.id),ph=photos[m.id]||safeImg(m.poster);
   $('#box').innerHTML=`<button class="close" data-close aria-label="Cerrar">×</button>
@@ -416,7 +456,7 @@ async function setPhoto(file){
 
 document.addEventListener('click',e=>{
   if(e.target===$('#dlg')){closeDetail();return}
-  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook],[data-platedit],[data-my],[data-rate],#seenBtn');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-k],[data-chk],[data-open],[data-close],[data-plat],[data-who],[data-seen],[data-del],[data-editon],[data-editoff],[data-relook],[data-platedit],[data-my],[data-rate],[data-pvwho],[data-pvsave],[data-pvseen],[data-pvrate],#seenBtn');if(!t)return;
   const d=t.dataset;
   if(d.tab){st.tab=d.tab;ls.set('tab',st.tab);render();return}
   if(t.id==='seenBtn'){st.seen=!st.seen;ls.set('seenView',st.seen);render();return}
@@ -424,6 +464,10 @@ document.addEventListener('click',e=>{
   if(d.open){openDetail(d.open);return}
   if(d.close!==undefined){closeDetail();return}
   if(d.chk){const m=items.find(x=>x.id===d.chk);if(m)toggleSeen(m);return}
+  if(d.pvwho&&pv){pv.who=d.pvwho;drawPv();return}
+  if(d.pvsave!==undefined){savePv(0);return}
+  if(d.pvseen!==undefined&&pv){pv.seenAsk=!pv.seenAsk;drawPv();return}
+  if(d.pvrate&&pv){savePv(+d.pvrate);return}
   if(d.rate){const m=pending;if(!m)return;const v=+d.rate;pending=null;$('#dlg').classList.remove('open');const prev={...m};put({...m,myRating:v,seen:true,seenAt:Date.now()});toast(`"${m.t}" pasó a Visto con nota ${v}`,()=>put(prev));return}
   const m=cur;if(!m)return;
   if(d.plat){const p=m.plat||[];put({...m,platEdited:true,plat:p.includes(d.plat)?p.filter(x=>x!==d.plat):[...p,d.plat]});return}
