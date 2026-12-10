@@ -453,7 +453,7 @@ const closeDetail=()=>{$('#dlg').classList.remove('open');cur=null;pending=null;
 function detail(){
   const m=cur;if(!m)return;const r=fmtR(m.rating),b=busy.has(m.id),ph=photos[m.id]||safeImg(m.poster);
   $('#box').innerHTML=`<button class="close" data-close aria-label="Cerrar">×</button>
-  <div class="dhead"><div><div class="cover">${ph?`<img src="${esc(ph)}" alt="Portada de ${esc(m.t)}" referrerpolicy="no-referrer">`:cover(m)}</div><label class="photo">${photos[m.id]?'Cambiar foto':'Usar mi foto'}<input type="file" accept="image/*" id="phIn"></label></div>
+  <div class="dhead"><div><div class="cover">${ph?`<img src="${esc(ph)}" alt="Portada de ${esc(m.t)}" referrerpolicy="no-referrer">`:cover(m)}</div></div>
    <div class="rest"><div class="dmeta"><span>${m.kind==='serie'?'Serie':'Película'}</span>${m.y?`<span>${esc(m.y)}</span>`:''}${m.seen?'<span>Vista</span>':''}</div>
    <h2>${esc(m.t)}</h2>
    <a class="big" href="${esc(imdbUrl(m))}" target="_blank" rel="noopener" title="Ver en IMDb">${r?`<b>IMDb</b>${r}<small>/ 10${m.votes?' · '+m.votes.toLocaleString('es-CL')+' votos':''} ↗</small>`:`<b>IMDb</b><small>${b?'Buscando en IMDb…':'Sin nota · buscar en IMDb'} ↗</small>`}</a>
@@ -466,7 +466,6 @@ function detail(){
   </div></div>
   ${editMode?`<form class="edit" id="editF"><label class="full">Título<input id="eT" value="${esc(m.t)}"></label><label>Año<input id="eY" inputmode="numeric" maxlength="4" value="${esc(m.y||'')}"></label><label>Nota IMDb<input id="eR" inputmode="decimal" value="${esc(r)}"></label><label>Código IMDb<input id="eI" placeholder="tt1234567" value="${esc(m.imdb||'')}"></label><label class="full">Resumen<textarea id="eS">${esc(m.syn||'')}</textarea></label><p class="note full" style="margin:0">¿Salió otra serie con el mismo nombre? Pega el código tt de la ficha correcta de IMDb y toca "Actualizar desde IMDb".</p><div class="full" style="display:flex;gap:8px"><button class="btn sm">Guardar</button><button type="button" class="btn sm ghost" data-editoff>Cancelar</button></div></form>`:''}
   <div class="dfoot"><button class="btn sm" data-seen>${m.seen?'Volver a pendientes':'✓ Marcar como vista'}</button>${editMode?'':'<button class="btn sm ghost" data-editon>Editar datos</button>'}<button class="btn sm ghost" data-relook${b?' disabled':''}>Actualizar desde IMDb</button><span class="sp"></span><button class="btn sm ghost" data-del>Eliminar</button></div>`;
-  $('#phIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)setPhoto(f)});
   $('#editF')?.addEventListener('submit',e=>{e.preventDefault();const y=parseInt($('#eY').value,10),rt=parseFloat($('#eR').value.replace(',','.'));const syn=$('#eS').value.trim().slice(0,700);const t=$('#eT').value.trim().slice(0,120)||m.t;const n={...m,t,keepTitle:m.keepTitle||t!==m.t,y:y>1880&&y<2100?y:null,rating:rt>0&&rt<=10?Math.round(rt*10)/10:null,imdb:imdbId($('#eI').value),syn,synEdited:m.synEdited||syn!==(m.syn||'')};editMode=false;put(n);toast('Datos guardados')});
 }
 function loadPhoto(id){
