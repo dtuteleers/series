@@ -77,8 +77,8 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .rcol{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:0;justify-self:end}
 .rcol .rate{min-height:30px}
 .mine{font-size:12.5px;font-weight:700;color:var(--acc);padding:0 2px 4px 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.myr{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 12px}
-.myr button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.myr{display:flex;gap:4px;flex-wrap:nowrap;margin:4px 0 12px;max-width:420px}
+.myr button{flex:1 1 0;min-width:0;width:auto;height:34px;padding:0;border-radius:8px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
 .myr button.on{background:var(--accbg);border-color:var(--accbg);color:var(--accink)}
 .myr button.in{border-color:var(--acc)}
 .rate.na{color:var(--mute);font-weight:500;font-size:14px}
@@ -105,7 +105,9 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .big{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .big b{background:#f5c518;color:#000;font:800 13px Archivo,sans-serif;padding:4px 7px;border-radius:5px}
 .big small{font-size:13px;color:var(--mute);font-weight:500}
-.syn{margin:0 0 14px;max-width:60ch}
+.syn{margin:0 0 12px;max-width:60ch;font-size:14px;line-height:1.45}
+.crew{margin:-4px 0 10px;font-size:13px;line-height:1.45;color:var(--mute)}
+.crew b{color:var(--ink);font-weight:600}
 .syn.na{color:var(--mute)}
 .lab{font-size:13px;font-weight:600;color:var(--mute);margin:14px 0 6px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -263,6 +265,27 @@ async function tmdbFindImdb(m){
   }
   return '';
 }
+const okv=v=>v&&v!=='N/A'?String(v):'';
+function crewFrom(d,kind){
+  const o={};
+  const dir=okv(d.Director),wr=okv(d.Writer);
+  o.dir=(dir||(kind==='serie'?wr:'')).split(',').map(x=>x.trim()).filter(Boolean).slice(0,2).join(', ');
+  o.dirLabel=dir?'Dirección':'Creación';
+  o.cast=okv(d.Actors).split(',').map(x=>x.trim()).filter(Boolean).slice(0,3).join(', ');
+  o.mins=parseInt(okv(d.Runtime),10)||0;
+  o.seasons=parseInt(okv(d.totalSeasons),10)||0;
+  o.crewAt=1;return o;
+}
+function crewLine(m){
+  if(!m.crewAt)return '';
+  const dur=m.mins?(m.mins>=60?Math.floor(m.mins/60)+' h'+(m.mins%60?' '+(m.mins%60)+' min':''):m.mins+' min')+(m.kind==='serie'?' por capítulo':''):'';
+  const parts=[];
+  if(m.dir)parts.push(`<b>${esc(m.dirLabel||'Dirección')}:</b> ${esc(m.dir)}`);
+  if(m.cast)parts.push(`<b>Reparto:</b> ${esc(m.cast)}`);
+  const d2=[m.seasons?m.seasons+(m.seasons===1?' temporada':' temporadas'):'',dur].filter(Boolean).join(' · ');
+  if(d2)parts.push(`<b>Duración:</b> ${esc(d2)}`);
+  return parts.length?`<div class="crew">${parts.join('<br>')}</div>`:'';
+}
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?n:null};
 async function findId(m){
   if(m.imdb)return m.imdb;
@@ -297,6 +320,7 @@ async function lookup(m,quiet){
     const y=parseInt(d.Year,10);if(y>1880&&y<2100)n.y=y;
     const rt=num(d.imdbRating);if(rt>0&&rt<=10)n.rating=Math.round(rt*10)/10;
     const v=num(d.imdbVotes);if(v)n.votes=v;
+    Object.assign(n,crewFrom(d,d.Type==='series'?'serie':n.kind));
     if(d.Plot&&d.Plot!=='N/A'&&!n.synEdited)n.syn=String(d.Plot).slice(0,700);
     if(safeImg(d.Poster))n.poster=d.Poster;
     if(d.Type==='episode'&&n.fromRatings){busy.delete(m.id);remove(m.id);return false}
@@ -375,7 +399,7 @@ async function loadPv(p){
       p.imdb=imdb;
       const dupI=items.find(x=>x.imdb===imdb);
       if(dupI&&pv===p){pv=null;openDetail(dupI.id);toast(`"${dupI.t}" ya está en tu lista`);return}
-      try{const d=await omdb({i:imdb,plot:'short'});if(d.Response==='True'){const rt=num(d.imdbRating);if(rt>0)p.rating=Math.round(rt*10)/10;const v=num(d.imdbVotes);if(v)p.votes=v;if(d.Plot&&d.Plot!=='N/A'){p.syn=d.Plot;p.synLang='en'}if(!p.y){const y=parseInt(d.Year,10);if(y)p.y=y}}}catch(e){}
+      try{const d=await omdb({i:imdb,plot:'short'});if(d.Response==='True'){const rt=num(d.imdbRating);if(rt>0)p.rating=Math.round(rt*10)/10;const v=num(d.imdbVotes);if(v)p.votes=v;if(d.Plot&&d.Plot!=='N/A'){p.syn=d.Plot;p.synLang='en'}Object.assign(p,crewFrom(d,p.kind));if(!p.y){const y=parseInt(d.Year,10);if(y)p.y=y}}}catch(e){}
       try{const ti=await tmdbInfo(imdb,p.kind);if(ti){if(ti.title)p.t=ti.title;if(ti.overview){p.syn=ti.overview;p.synLang='es'}if(safeImg(ti.poster))p.poster=ti.poster;if(ti.plat)p.plat=ti.plat}}catch(e){}
     }
   }catch(e){}
@@ -388,7 +412,7 @@ function drawPv(){
    <div class="rest"><div class="dmeta"><span>${p.kind==='serie'?'Serie':'Película'}</span>${p.y?`<span>${esc(p.y)}</span>`:''}</div>
    <h2>${esc(p.t)}</h2>
    <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${p.votes?' · '+p.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${p.loading?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
-   <p class="syn${p.syn?'':' na'}">${p.syn?esc(p.syn):p.loading?'Buscando resumen…':'Sin resumen.'}</p>
+   <p class="syn${p.syn?'':' na'}">${p.syn?esc(p.syn):p.loading?'Buscando resumen…':'Sin resumen.'}</p>${crewLine(p)}
    <div class="lab">Dónde verla en Chile</div><div class="chips">${(p.plat||[]).length?p.plat.map(x=>`<span class="chip on"><i style="background:${pColor(x)}"></i>${esc(x)}</span>`).join(''):`<span class="nop">${p.loading?'Buscando…':'Sin información de streaming en Chile'}</span>`}</div>
    ${p.imdb?`<div class="links"><a href="https://www.imdb.com/title/${esc(p.imdb)}/" target="_blank" rel="noopener">Ficha en IMDb ↗</a></div>`:''}
    <div class="lab">Guardar en</div><div class="chips">${PEOPLE.map(x=>`<button class="chip${p.who===x.id?' on':''}" data-pvwho="${x.id}" aria-pressed="${p.who===x.id}"><i style="background:${x.c}"></i>${x.n}</button>`).join('')}</div>
@@ -398,7 +422,7 @@ function drawPv(){
 }
 function savePv(seenRating){
   const p=pv;if(!p)return;pv=null;$('#dlg').classList.remove('open');
-  const m={id:newId(),t:String(p.t).slice(0,120),kind:p.kind,y:p.y,tmdb:p.tmdb,tmdbType:p.tmdbType,imdb:p.imdb,rating:p.rating,votes:p.votes,syn:p.syn?String(p.syn).slice(0,700):undefined,synLang:p.synLang,poster:safeImg(p.poster)||undefined,plat:p.plat||[],who:[p.who],seen:!!seenRating,added:Date.now()};
+  const m={id:newId(),t:String(p.t).slice(0,120),kind:p.kind,y:p.y,tmdb:p.tmdb,tmdbType:p.tmdbType,imdb:p.imdb,rating:p.rating,votes:p.votes,syn:p.syn?String(p.syn).slice(0,700):undefined,synLang:p.synLang,poster:safeImg(p.poster)||undefined,plat:p.plat||[],who:[p.who],seen:!!seenRating,added:Date.now(),dir:p.dir,dirLabel:p.dirLabel,cast:p.cast,mins:p.mins,seasons:p.seasons,crewAt:p.crewAt};
   if(seenRating){m.myRating=seenRating;m.seenAt=Date.now()}
   if(!p.loading)m.checked=new Date().toLocaleDateString('es-CL',{day:'numeric',month:'short',year:'numeric'});
   if(m.kind!==st.kind){st.kind=m.kind;ls.set('kind',st.kind)}
@@ -416,7 +440,11 @@ $('#addForm').addEventListener('submit',e=>{
 });
 
 // detail
-function openDetail(id,edit){cur=items.find(x=>x.id===id);if(!cur)return;editMode=!!edit;platOpen=false;detail();$('#dlg').classList.add('open');loadPhoto(id);setTimeout(()=>$('#box .close')?.focus(),30)}
+async function fillCrew(id){
+  const m=items.find(x=>x.id===id);if(!m||!m.imdb||m.crewAt||busy.has(id))return;
+  try{const d=await omdb({i:m.imdb});if(d.Response!=='True')return;const n={...items.find(x=>x.id===id),...crewFrom(d,m.kind)};put(n)}catch(e){}
+}
+function openDetail(id,edit){setTimeout(()=>fillCrew(id),0);cur=items.find(x=>x.id===id);if(!cur)return;editMode=!!edit;platOpen=false;detail();$('#dlg').classList.add('open');loadPhoto(id);setTimeout(()=>$('#box .close')?.focus(),30)}
 const closeDetail=()=>{$('#dlg').classList.remove('open');cur=null;pending=null;pv=null};
 function detail(){
   const m=cur;if(!m)return;const r=fmtR(m.rating),b=busy.has(m.id),ph=photos[m.id]||safeImg(m.poster);
@@ -426,7 +454,7 @@ function detail(){
    <h2>${esc(m.t)}</h2>
    <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${m.votes?' · '+m.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${b?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
    <div class="lab" style="margin-top:0">Tu nota</div><div class="myr">${myrBtns(m.myRating,'my')}</div>
-   <p class="syn${m.syn?'':' na'}">${m.syn?esc(m.syn):b?'Buscando resumen…':'Sin resumen todavía.'}</p>
+   <p class="syn${m.syn?'':' na'}">${m.syn?esc(m.syn):b?'Buscando resumen…':'Sin resumen todavía.'}</p>${crewLine(m)}
    <div class="lab">Dónde verla en Chile</div><div class="chips">${platOpen?PLATS.map(p=>`<button class="chip${(m.plat||[]).includes(p[0])?' on':''}" data-plat="${esc(p[0])}" aria-pressed="${(m.plat||[]).includes(p[0])}"><i style="background:${p[1]}"></i>${esc(p[0])}</button>`).join('')+`<button class="chip edt" data-platedit>Listo</button>`:((m.plat||[]).length?m.plat.map(p=>`<span class="chip on"><i style="background:${pColor(p)}"></i>${esc(p)}</span>`).join(''):`<span class="nop">${b?'Buscando…':'Sin información de streaming en Chile'}</span>`)+`<button class="chip edt" data-platedit>${(m.plat||[]).length?'Cambiar':'Agregar'}</button>`}</div>
    <div class="lab">En la lista de</div><div class="chips">${PEOPLE.map(p=>`<button class="chip${(m.who||[]).includes(p.id)?' on':''}" data-who="${p.id}" aria-pressed="${(m.who||[]).includes(p.id)}"><i style="background:${p.c}"></i>${p.n}</button>`).join('')}</div>
    <div class="links"><a href="${esc(imdbUrl(m))}" target="_blank" rel="noopener">${m.imdb?'Ficha en IMDb':'Buscar en IMDb'} ↗</a><a href="${esc(jwUrl(m))}" target="_blank" rel="noopener">Ver en JustWatch Chile ↗</a></div>
@@ -520,7 +548,7 @@ $('#refreshAll').addEventListener('click',async()=>{
 function norm(x){
   if(!x||typeof x.t!=='string'||!x.t.trim())return null;
   const who=(Array.isArray(x.who)?x.who:[]).filter(w=>PEOPLE.some(p=>p.id===w));
-  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?[who[0]]:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined,myRating:(+x.myRating>=1&&+x.myRating<=10)?Math.round(+x.myRating):undefined,fromRatings:!!x.fromRatings||undefined,tries:+x.tries||undefined};
+  return {id:typeof x.id==='string'?x.id:newId(),t:x.t.trim().slice(0,120),kind:x.kind==='peli'?'peli':'serie',who:who.length?[who[0]]:['daniel'],plat:(Array.isArray(x.plat)?x.plat:[]).filter(p=>PLATS.some(q=>q[0]===p)),seen:!!x.seen,seenAt:x.seen?(+x.seenAt||Date.now()):undefined,added:+x.added||Date.now(),y:+x.y||undefined,imdb:imdbId(x.imdb)||undefined,rating:+x.rating||undefined,votes:+x.votes||undefined,syn:typeof x.syn==='string'?x.syn.slice(0,700):undefined,poster:safeImg(x.poster)||undefined,checked:typeof x.checked==='string'?x.checked:undefined,tmdb:+x.tmdb||undefined,tmdbType:x.tmdbType==='tv'||x.tmdbType==='movie'?x.tmdbType:undefined,keepTitle:!!x.keepTitle||undefined,synEdited:!!x.synEdited||undefined,platEdited:!!x.platEdited||undefined,synLang:x.synLang==='es'||x.synLang==='en'?x.synLang:undefined,myRating:(+x.myRating>=1&&+x.myRating<=10)?Math.round(+x.myRating):undefined,fromRatings:!!x.fromRatings||undefined,tries:+x.tries||undefined,dir:typeof x.dir==='string'?x.dir.slice(0,200):undefined,dirLabel:x.dirLabel==='Creación'?'Creación':x.dir?'Dirección':undefined,cast:typeof x.cast==='string'?x.cast.slice(0,300):undefined,mins:+x.mins||undefined,seasons:+x.seasons||undefined,crewAt:+x.crewAt||undefined};
 }
 function merge(list){
   const keys=m=>[m.imdb,m.kind+':'+m.t.toLowerCase()+':'+(m.y||'')].filter(Boolean);
