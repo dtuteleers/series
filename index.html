@@ -114,6 +114,11 @@ h1{font-size:clamp(32px,6vw,44px);font-weight:800}
 .chip{height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .chip i{width:9px;height:9px;border-radius:3px}
+.chips.one{flex-wrap:nowrap;gap:5px;max-width:440px}
+.chips.one .chip{flex:1 1 0;min-width:0;justify-content:center;height:34px;padding:0 6px;font-size:13px;gap:5px}
+.chips.one .chip i{width:8px;height:8px;flex:none}
+a.big{color:var(--ink);text-decoration:none;width:fit-content;border-radius:8px}
+a.big:hover small{text-decoration:underline}
 span.chip{cursor:default}
 .chip.edt{border-style:dashed;color:var(--acc)}
 .nop{color:var(--mute);font-size:14px;align-self:center;margin-right:4px}
@@ -411,11 +416,10 @@ function drawPv(){
   <div class="dhead"><div><div class="cover">${safeImg(p.poster)?`<img src="${esc(p.poster)}" alt="Portada de ${esc(p.t)}" referrerpolicy="no-referrer">`:cover(p)}</div></div>
    <div class="rest"><div class="dmeta"><span>${p.kind==='serie'?'Serie':'Película'}</span>${p.y?`<span>${esc(p.y)}</span>`:''}</div>
    <h2>${esc(p.t)}</h2>
-   <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${p.votes?' · '+p.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${p.loading?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
+   ${r&&p.imdb?`<a class="big" href="https://www.imdb.com/title/${esc(p.imdb)}/" target="_blank" rel="noopener" title="Ver en IMDb"><b>IMDb</b>${r}<small>/ 10${p.votes?' · '+p.votes.toLocaleString('es-CL')+' votos':''} ↗</small></a>`:`<div class="big">${r?`<b>IMDb</b>${r}<small>/ 10</small>`:`<small>${p.loading?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>`}
    <p class="syn${p.syn?'':' na'}">${p.syn?esc(p.syn):p.loading?'Buscando resumen…':'Sin resumen.'}</p>${crewLine(p)}
    <div class="lab">Dónde verla en Chile</div><div class="chips">${(p.plat||[]).length?p.plat.map(x=>`<span class="chip on"><i style="background:${pColor(x)}"></i>${esc(x)}</span>`).join(''):`<span class="nop">${p.loading?'Buscando…':'Sin información de streaming en Chile'}</span>`}</div>
-   ${p.imdb?`<div class="links"><a href="https://www.imdb.com/title/${esc(p.imdb)}/" target="_blank" rel="noopener">Ficha en IMDb ↗</a></div>`:''}
-   <div class="lab">Guardar en</div><div class="chips">${PEOPLE.map(x=>`<button class="chip${p.who===x.id?' on':''}" data-pvwho="${x.id}" aria-pressed="${p.who===x.id}"><i style="background:${x.c}"></i>${x.n}</button>`).join('')}</div>
+   <div class="lab">Guardar en</div><div class="chips one">${PEOPLE.map(x=>`<button class="chip${p.who===x.id?' on':''}" data-pvwho="${x.id}" aria-pressed="${p.who===x.id}"><i style="background:${x.c}"></i>${x.n}</button>`).join('')}</div>
    ${p.seenAsk?`<div class="lab">¿Qué nota le pones?</div><div class="myr">${myrBtns(0,'pvrate')}</div>`:''}
   </div></div>
   <div class="dfoot"><button class="btn sm" data-pvsave>Guardar en pendientes</button><button class="btn sm ghost" data-pvseen>${p.seenAsk?'Cancelar':'Ya la vi'}</button><span class="sp"></span><button class="btn sm ghost" data-close>No guardar</button></div>`;
@@ -452,12 +456,12 @@ function detail(){
   <div class="dhead"><div><div class="cover">${ph?`<img src="${esc(ph)}" alt="Portada de ${esc(m.t)}" referrerpolicy="no-referrer">`:cover(m)}</div><label class="photo">${photos[m.id]?'Cambiar foto':'Usar mi foto'}<input type="file" accept="image/*" id="phIn"></label></div>
    <div class="rest"><div class="dmeta"><span>${m.kind==='serie'?'Serie':'Película'}</span>${m.y?`<span>${esc(m.y)}</span>`:''}${m.seen?'<span>Vista</span>':''}</div>
    <h2>${esc(m.t)}</h2>
-   <div class="big">${r?`<b>IMDb</b>${r}<small>/ 10${m.votes?' · '+m.votes.toLocaleString('es-CL')+' votos':''}</small>`:`<small>${b?'Buscando en IMDb…':'Sin nota de IMDb'}</small>`}</div>
+   <a class="big" href="${esc(imdbUrl(m))}" target="_blank" rel="noopener" title="Ver en IMDb">${r?`<b>IMDb</b>${r}<small>/ 10${m.votes?' · '+m.votes.toLocaleString('es-CL')+' votos':''} ↗</small>`:`<b>IMDb</b><small>${b?'Buscando en IMDb…':'Sin nota · buscar en IMDb'} ↗</small>`}</a>
    <div class="lab" style="margin-top:0">Tu nota</div><div class="myr">${myrBtns(m.myRating,'my')}</div>
    <p class="syn${m.syn?'':' na'}">${m.syn?esc(m.syn):b?'Buscando resumen…':'Sin resumen todavía.'}</p>${crewLine(m)}
    <div class="lab">Dónde verla en Chile</div><div class="chips">${platOpen?PLATS.map(p=>`<button class="chip${(m.plat||[]).includes(p[0])?' on':''}" data-plat="${esc(p[0])}" aria-pressed="${(m.plat||[]).includes(p[0])}"><i style="background:${p[1]}"></i>${esc(p[0])}</button>`).join('')+`<button class="chip edt" data-platedit>Listo</button>`:((m.plat||[]).length?m.plat.map(p=>`<span class="chip on"><i style="background:${pColor(p)}"></i>${esc(p)}</span>`).join(''):`<span class="nop">${b?'Buscando…':'Sin información de streaming en Chile'}</span>`)+`<button class="chip edt" data-platedit>${(m.plat||[]).length?'Cambiar':'Agregar'}</button>`}</div>
-   <div class="lab">En la lista de</div><div class="chips">${PEOPLE.map(p=>`<button class="chip${(m.who||[]).includes(p.id)?' on':''}" data-who="${p.id}" aria-pressed="${(m.who||[]).includes(p.id)}"><i style="background:${p.c}"></i>${p.n}</button>`).join('')}</div>
-   <div class="links"><a href="${esc(imdbUrl(m))}" target="_blank" rel="noopener">${m.imdb?'Ficha en IMDb':'Buscar en IMDb'} ↗</a><a href="${esc(jwUrl(m))}" target="_blank" rel="noopener">Ver en JustWatch Chile ↗</a></div>
+   <div class="lab">En la lista de</div><div class="chips one">${PEOPLE.map(p=>`<button class="chip${(m.who||[]).includes(p.id)?' on':''}" data-who="${p.id}" aria-pressed="${(m.who||[]).includes(p.id)}"><i style="background:${p.c}"></i>${p.n}</button>`).join('')}</div>
+   <div class="links"><a href="${esc(jwUrl(m))}" target="_blank" rel="noopener">Ver en JustWatch Chile ↗</a></div>
    ${m.checked?`<p class="note">Nota de IMDb (vía OMDb), resumen y plataformas de TMDB/JustWatch al ${esc(m.checked)}.${m.synLang==='en'?' Este título no tiene resumen en español; va el de IMDb en inglés.':''}${m.platEdited?' Plataformas marcadas a mano.':''}</p>`:''}
   </div></div>
   ${editMode?`<form class="edit" id="editF"><label class="full">Título<input id="eT" value="${esc(m.t)}"></label><label>Año<input id="eY" inputmode="numeric" maxlength="4" value="${esc(m.y||'')}"></label><label>Nota IMDb<input id="eR" inputmode="decimal" value="${esc(r)}"></label><label>Código IMDb<input id="eI" placeholder="tt1234567" value="${esc(m.imdb||'')}"></label><label class="full">Resumen<textarea id="eS">${esc(m.syn||'')}</textarea></label><p class="note full" style="margin:0">¿Salió otra serie con el mismo nombre? Pega el código tt de la ficha correcta de IMDb y toca "Actualizar desde IMDb".</p><div class="full" style="display:flex;gap:8px"><button class="btn sm">Guardar</button><button type="button" class="btn sm ghost" data-editoff>Cancelar</button></div></form>`:''}
